@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closing the Loop — AI Dev Flow POC</title>
+<style>
+  :root {
+    --paper: #F8F8F5;
+    --ink: #182420;
+    --muted: #58655F;
+    --accent: #146B5C;
+    --accent-soft: #E3EFEB;
+    --line: #D9DED9;
+    --amber: #A66A1E;
+    --amber-soft: #F6EDDD;
+    --serif: "Charter", "Iowan Old Style", Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  }
+  html { background: var(--paper); }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    line-height: 1.6;
+    font-size: 16px;
+  }
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 56px 32px 96px;
+  }
+  .prose { max-width: 70ch; }
+
+  /* ---------- header ---------- */
+  .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 16px;
+  }
+  h1 {
+    font-family: var(--serif);
+    font-size: clamp(34px, 5vw, 48px);
+    line-height: 1.1;
+    font-weight: 700;
+    margin: 0 0 12px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+  .subtitle {
+    font-size: 19px;
+    color: var(--muted);
+    margin: 0 0 20px;
+    max-width: 60ch;
+    text-wrap: balance;
+  }
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 48px;
+  }
+  .meta strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- sections ---------- */
+  section { margin-bottom: 64px; }
+  h2 {
+    font-family: var(--serif);
+    font-size: 27px;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0 0 6px;
+    text-wrap: balance;
+  }
+  .section-no {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 650;
+    margin: 28px 0 8px;
+  }
+  p { margin: 0 0 14px; }
+  section > p:first-of-type, .prose > p:first-of-type { margin-top: 14px; }
+  a { color: var(--accent); }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: #EEEFEA;
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+
+  /* ---------- leak list ---------- */
+  .leaks { display: grid; gap: 10px; margin: 20px 0 0; padding: 0; list-style: none; }
+  .leaks li {
+    display: grid;
+    grid-template-columns: 10px 1fr;
+    gap: 12px;
+    align-items: baseline;
+    padding: 12px 16px;
+    background: var(--amber-soft);
+    border-radius: 4px;
+  }
+  .leaks li::before {
+    content: "";
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--amber);
+    position: relative;
+    top: -1px;
+  }
+  .leaks strong { font-weight: 650; }
+
+  /* ---------- diagram ---------- */
+  figure.flow {
+    margin: 28px 0 0;
+    padding: 24px 12px 8px;
+    background: #FFFFFF;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow-x: auto;
+  }
+  figure.flow svg { display: block; min-width: 760px; margin: 0 auto; }
+  figcaption {
+    font-size: 13.5px;
+    color: var(--muted);
+    padding: 10px 12px 12px;
+    text-align: center;
+  }
+
+  /* ---------- tables ---------- */
+  .tablewrap { overflow-x: auto; margin: 20px 0 0; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-align: left;
+    color: var(--muted);
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+    background: #FCFCFA;
+    white-space: nowrap;
+  }
+  td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #ECEEE9;
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  .verdict {
+    margin: 24px 0 0;
+    padding: 18px 22px;
+    background: var(--accent-soft);
+    border-radius: 6px;
+    font-size: 16px;
+  }
+  .verdict strong { color: var(--accent); }
+
+  /* ---------- retro steps ---------- */
+  ol.steps { margin: 16px 0 0; padding: 0 0 0 4px; list-style: none; counter-reset: step; display: grid; gap: 10px; }
+  ol.steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 30px 1fr;
+    gap: 14px;
+    align-items: baseline;
+  }
+  ol.steps li::before {
+    content: counter(step);
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--accent-soft);
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    position: relative;
+    top: 4px;
+  }
+  ol.steps ul {
+    margin: 8px 0 0;
+    padding-left: 2px;
+    list-style: none;
+    display: grid;
+    gap: 5px;
+  }
+  ol.steps ul li {
+    display: block;
+    font-size: 15px;
+  }
+  ol.steps ul li::before { content: none; }
+
+  /* ---------- phases ---------- */
+  .phases { display: grid; gap: 14px; margin-top: 24px; }
+  .phase {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 20px 24px;
+  }
+  .phase-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .phase-no {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .phase h3 { margin: 0; font-size: 18px; flex: 1 1 auto; }
+  .chip {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 3px 10px;
+    border-radius: 100px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .phase ul { margin: 8px 0 0; padding-left: 20px; }
+  .phase li { margin-bottom: 6px; }
+  .phase li:last-child { margin-bottom: 0; }
+
+  /* ---------- roles ---------- */
+  .roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 24px; }
+  .role {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+  }
+  .role h3 { margin: 0 0 2px; font-size: 16px; }
+  .role .role-title {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 10px;
+  }
+  .role p { font-size: 14.5px; margin: 0; color: #33403B; }
+
+  /* ---------- questions ---------- */
+  .questions { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .questions li {
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    gap: 12px;
+    align-items: baseline;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 12px 16px;
+    font-size: 15px;
+  }
+  .questions li::before {
+    content: "Q" counter(q);
+    counter-increment: q;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .questions { counter-reset: q; }
+  .questions em { font-style: normal; color: var(--muted); font-size: 13.5px; display: block; margin-top: 2px; }
+
+  footer {
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 640px) {
+    .page { padding: 36px 20px 64px; }
+    .roles { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <p class="kicker">Proof of concept · For team discussion</p>
+  <h1>Closing the Loop</h1>
+  <p class="subtitle">Every review comment Erik writes and every bug Eppo files teaches the AI nothing. This proposal fixes that — with four phases of mostly-thin tooling on top of what we already have.</p>
+  <div class="meta">
+    <span>Author <strong>Ryan</strong></span>
+    <span>Date <strong>July 2026</strong></span>
+    <span>Status <strong>Draft — needs team decisions (§6)</strong></span>
+    <span>Repo <strong>platform</strong></span>
+  </div>
+</header>
+
+<section>
+  <span class="section-no">01 — Today</span>
+  <h2>The flow works, but it forgets</h2>
+  <div class="prose">
+    <p>Our current pipeline: Marc plans features into Linear issues → Eppo designs in Figma → Erik &amp; Ryan implement with Claude (spec → <code>/grill-me</code> → code → PR) → review → merge to develop → Eppo tests on Acceptance → release. Claude does a large share of the implementation work, guided by our project skills (<code>.claude/skills/</code>).</p>
+    <p>The problem is not the pipeline — it's that every correction signal produced by the pipeline evaporates:</p>
+  </div>
+  <ul class="leaks">
+    <li><span><strong>Review comments vanish.</strong> Erik corrects the same classes of issues in Ryan's PRs repeatedly. The fixes land, the lesson doesn't — the AI never sees them and repeats the mistake next feature.</span></li>
+    <li><span><strong>Specs are thrown away.</strong> After merge, the spec and plan files get deleted. Months of "what we decided and why" — gone. Nothing to compare against when QA finds a gap.</span></li>
+    <li><span><strong>QA feedback dead-ends.</strong> Eppo's Acceptance findings become new Linear issues and get fixed — but never classified as "spec was incomplete" vs "implementation was wrong", so neither the spec process nor the skills improve.</span></li>
+    <li><span><strong>Skills rot silently.</strong> Our skills reference patterns and files that drift as the codebase evolves. No process checks or updates them.</span></li>
+    <li><span><strong>No memory of AI performance.</strong> We can't answer "is the AI getting better on this project?" — no record of corrections needed per feature over time.</span></li>
+    <li><span><strong>Design effort mismatched.</strong> Eppo produces full Figma designs even for standard pages, where Katalys already dictates 90% of the visual answer. What implementation actually needs is structure: sections, components, responsive behavior.</span></li>
+  </ul>
+</section>
+
+<section>
+  <span class="section-no">02 — Buy vs build</span>
+  <h2>We looked for a product. There isn't one.</h2>
+  <div class="prose">
+    <p>Web research, July 2026: the exact loop we need — <em>human PR comments → persistent team knowledge → the code-writing agent behaves differently next time</em> — is a recognized gap in the market. Review bots that learn exist; agent memory exists; nothing bridges them. What we evaluated:</p>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead>
+        <tr><th>Tool</th><th>What it does</th><th>Why it's not enough</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>OpenSpec</td>
+          <td>Spec-driven framework; specs persist as canonical, queryable source of truth after merge (58k★, MIT)</td>
+          <td>Would replace our working spec + grill-me flow just to gain persistence we can add ourselves. No PR/QA feedback ingestion.</td>
+        </tr>
+        <tr>
+          <td>GitHub Spec Kit</td>
+          <td>Most popular spec framework (118k★)</td>
+          <td>Specs go stale after merge by design — the exact problem we're solving. Its most-cited criticism.</td>
+        </tr>
+        <tr>
+          <td>CodeRabbit / Cursor Bugbot</td>
+          <td>AI reviewers that genuinely learn from human feedback on reviews</td>
+          <td>Learnings are locked in their dashboards — explicitly no export. They'd make the <em>reviewer</em> smarter, not our code-writing agent.</td>
+        </tr>
+        <tr>
+          <td>claude-reflect</td>
+          <td>Claude Code plugin: captures in-session corrections, syncs to CLAUDE.md and skills (1.1k★)</td>
+          <td>Closest existing piece, but learns only from live sessions — blind to PR reviews and QA issues, which is where our signal lives.</td>
+        </tr>
+        <tr>
+          <td>Figma MCP + Code Connect</td>
+          <td>Maps Figma components to real Katalys code; agents read structure instead of pixels</td>
+          <td>✓ We adopt this one — it's the design leg of the plan (Phase 4), not a competing solution.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="verdict"><strong>Verdict: build thin, buy nothing.</strong> We already own ~80% of the pipeline — the spec + <code>/grill-me</code> → implement workflow, Linear MCP, Figma MCP, domain skills. Every missing piece is assemblable from GA building blocks: GitHub Actions, the <code>gh</code> CLI, and skills that are just markdown in git.</p>
+</section>
+
+<section>
+  <span class="section-no">03 — Proposal</span>
+  <h2>The retro loop</h2>
+  <div class="prose">
+    <p>One new element closes the circuit: a <strong><code>/retro</code></strong> step that runs after a feature merges. It harvests both feedback streams — Erik's review comments and Eppo's QA issues — distills them into skill updates and learnings, and proposes them as a normal PR that a human approves. The AI's knowledge stays in git, curated by the team.</p>
+  </div>
+
+  <figure class="flow">
+    <svg viewBox="0 0 860 320" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" role="img" aria-label="Pipeline diagram: Linear issue to spec to implement to PR review to merge to QA to release, with a new retro loop feeding review and QA signals back into skills and specs">
+      <defs>
+        <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="#58655F"/>
+        </marker>
+        <marker id="arrg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 1 L 8 5 L 0 9 z" fill="#146B5C"/>
+        </marker>
+      </defs>
+
+      <!-- pipeline nodes: y=60, h=44 -->
+      <g font-size="13" font-weight="600" fill="#182420" text-anchor="middle">
+        <rect x="10" y="60" width="92" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="56" y="79">Linear issue</text>
+        <text x="56" y="95" font-size="10.5" font-weight="400" fill="#58655F">Marc</text>
+
+        <rect x="132" y="60" width="92" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="178" y="79">Spec</text>
+        <text x="178" y="95" font-size="10.5" font-weight="400" fill="#58655F">/grill-me</text>
+
+        <rect x="254" y="60" width="92" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="300" y="79">Implement</text>
+        <text x="300" y="95" font-size="10.5" font-weight="400" fill="#58655F">Claude</text>
+
+        <rect x="376" y="60" width="92" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="422" y="79">PR review</text>
+        <text x="422" y="95" font-size="10.5" font-weight="400" fill="#58655F">Erik</text>
+
+        <rect x="498" y="60" width="80" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="538" y="86">Merge</text>
+
+        <rect x="608" y="60" width="104" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="660" y="79">Acceptance QA</text>
+        <text x="660" y="95" font-size="10.5" font-weight="400" fill="#58655F">Eppo</text>
+
+        <rect x="742" y="60" width="80" height="44" rx="5" fill="#fff" stroke="#C9CFC9"/>
+        <text x="782" y="86">Release</text>
+      </g>
+
+      <!-- pipeline arrows -->
+      <g stroke="#58655F" stroke-width="1.5" fill="none" marker-end="url(#arr)">
+        <line x1="102" y1="82" x2="128" y2="82"/>
+        <line x1="224" y1="82" x2="250" y2="82"/>
+        <line x1="346" y1="82" x2="372" y2="82"/>
+        <line x1="468" y1="82" x2="494" y2="82"/>
+        <line x1="578" y1="82" x2="604" y2="82"/>
+        <line x1="712" y1="82" x2="738" y2="82"/>
+      </g>
+
+      <!-- retro node -->
+      <rect x="380" y="196" width="200" height="52" rx="6" fill="#146B5C"/>
+      <text x="480" y="218" font-size="14" font-weight="700" fill="#fff" text-anchor="middle" font-family="ui-monospace, Menlo, monospace">/retro</text>
+      <text x="480" y="236" font-size="11" fill="#C9E4DD" text-anchor="middle">distill feedback → propose PR</text>
+
+      <!-- signals into retro (green dashes) -->
+      <g stroke="#146B5C" stroke-width="1.8" fill="none" stroke-dasharray="5 4" marker-end="url(#arrg)">
+        <!-- review comments -->
+        <path d="M 422 104 C 422 150, 435 170, 452 192"/>
+        <!-- QA issues -->
+        <path d="M 660 104 C 660 160, 590 180, 545 194"/>
+        <!-- back into skills -->
+        <path d="M 380 222 C 240 222, 178 180, 178 108"/>
+      </g>
+
+      <!-- signal labels -->
+      <g font-size="11" fill="#146B5C" font-weight="600">
+        <text x="330" y="150">review comments</text>
+        <text x="620" y="150">QA findings</text>
+        <text x="150" y="180">skill + learnings updates</text>
+        <text x="150" y="194" font-weight="400" fill="#58655F">approved by the team</text>
+      </g>
+
+      <!-- outputs -->
+      <g font-size="11.5" fill="#33403B" font-family="ui-monospace, Menlo, monospace">
+        <rect x="618" y="200" width="228" height="44" rx="5" fill="#E3EFEB"/>
+        <text x="632" y="218">docs/features/&lt;id&gt;/  (specs kept)</text>
+        <text x="632" y="234">docs/ai-metrics.md  (track record)</text>
+        <line x1="580" y1="222" x2="614" y2="222" stroke="#146B5C" stroke-width="1.8" marker-end="url(#arrg)"/>
+      </g>
+
+      <text x="480" y="300" font-size="12" fill="#58655F" text-anchor="middle">Solid: today's pipeline (unchanged) &nbsp;·&nbsp; Dashed green: the new loop</text>
+    </svg>
+    <figcaption>The pipeline stays as-is. The retro loop is additive — it only reads what the pipeline already produces.</figcaption>
+  </figure>
+
+  <h3>What a retro run does</h3>
+  <ol class="steps">
+    <li><span>Pulls the merged PR's review threads via <code>gh api</code> — every comment Erik made and how each was resolved.</span></li>
+    <li><span>Pulls linked Linear issues from Eppo's Acceptance testing (comments, screenshots).</span></li>
+    <li><span>Diffs the original spec against what actually shipped.</span></li>
+    <li><span>Classifies each finding:
+      <ul>
+        <li><strong>Convention</strong> → edit the matching skill (e.g. <code>backend-architecture</code>)</li>
+        <li><strong>Spec gap</strong> → edit the spec template / <code>grill-me</code> checklist</li>
+        <li><strong>Recurring lesson</strong> → <code>LEARNINGS.md</code>, hard-capped at ~120 lines to prevent rule rot</li>
+        <li><strong>One-off</strong> → discarded</li>
+      </ul>
+    </span></li>
+    <li><span>Opens a PR with those edits plus one row in <code>docs/ai-metrics.md</code> (review-comment count, QA bounces, lessons). <strong>Erik approves</strong> — the team curates what the AI learns.</span></li>
+  </ol>
+</section>
+
+<section>
+  <span class="section-no">04 — Rollout</span>
+  <h2>Rollout in five phases</h2>
+  <div class="phases">
+    <div class="phase">
+      <div class="phase-head">
+        <span class="phase-no">Phase 0</span>
+        <h3>Bootstrap from history</h3>
+        <span class="chip">one-time</span>
+      </div>
+      <ul>
+        <li>Fetch all review comments from previously merged PRs (<code>gh api</code>) and run the distillation once over the whole backlog — the AI starts with everything Erik has already taught us, not from zero.</li>
+        <li>One-time audit of existing skills and CLAUDE.md against the current codebase: fix stale references, fold in the bootstrap learnings. Reviewed as a normal PR.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="phase-head">
+        <span class="phase-no">Phase 1</span>
+        <h3>Stop losing data</h3>
+      </div>
+      <ul>
+        <li>Specs stop being deleted: on merge they move to <code>docs/features/&lt;linear-id&gt;-&lt;name&gt;/</code>, committed, linked to PR + Linear issue.</li>
+        <li>Add capped <code>LEARNINGS.md</code> per app (<code>apps/api</code>, <code>apps/frontend</code>), auto-loaded via CLAUDE.md imports.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="phase-head">
+        <span class="phase-no">Phase 2</span>
+        <h3>The <code>/retro</code> skill — the core</h3>
+      </div>
+      <ul>
+        <li>Build the skill described in §3; triggered manually after merge (<code>/retro 351</code>).</li>
+        <li>Start of the AI track record in <code>docs/ai-metrics.md</code>.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="phase-head">
+        <span class="phase-no">Phase 3</span>
+        <h3>Automate + skill health</h3>
+      </div>
+      <ul>
+        <li>GitHub Action on merged PRs runs the retro headlessly (claude-code-action) and opens the learnings PR itself. The human step shrinks to reviewing it.</li>
+        <li>Recurring skill-health job: flags skills referencing files/patterns that no longer exist, contradictions with recent learnings, and proposes consolidation — keeps the Phase 0 audit from being a one-off.</li>
+      </ul>
+    </div>
+    <div class="phase">
+      <div class="phase-head">
+        <span class="phase-no">Phase 4</span>
+        <h3>Wireframe flow for Eppo</h3>
+        <span class="chip">parallel track</span>
+      </div>
+      <ul>
+        <li>One-time Code Connect mapping of the top ~30 Katalys components to Figma.</li>
+        <li>New <em>page-spec</em> section in the spec template: sections, Katalys components, responsive behavior — written in Figma low-fi or directly as markdown. Full pixel designs reserved for genuinely new UI.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <span class="section-no">05 — Per role</span>
+  <h2>What changes for whom</h2>
+  <div class="roles">
+    <div class="role">
+      <h3>Marc</h3>
+      <span class="role-title">Product</span>
+      <p>Nothing changes in how issues are created. Gains: fewer clarification round-trips as specs improve, and a real answer to "is the AI investment paying off" in the metrics table.</p>
+    </div>
+    <div class="role">
+      <h3>Eppo</h3>
+      <span class="role-title">UI/UX</span>
+      <p>For standard pages: specify structure and Katalys components instead of full designs — a wireframe's effort, not a mockup's. QA findings keep going to Linear exactly as today; the retro ingests them automatically.</p>
+    </div>
+    <div class="role">
+      <h3>Erik</h3>
+      <span class="role-title">Tech lead</span>
+      <p>Reviews exactly as today — but each comment now teaches the AI once instead of zero times. One new duty: approve the small learnings PR after each feature. Payoff: stops repeating the same comments.</p>
+    </div>
+    <div class="role">
+      <h3>Ryan</h3>
+      <span class="role-title">Developer</span>
+      <p>Builds Phases 0–4. Until Phase 3 lands, runs <code>/retro</code> manually after each merge and archives specs instead of deleting them.</p>
+    </div>
+  </div>
+  <h3>How we know it's working</h3>
+  <div class="prose">
+    <p>Two numbers per feature, tracked in <code>docs/ai-metrics.md</code>: review comments Erik needed to write, and QA bounces from Eppo. If the loop works, both trend down over the quarter. If they don't, we have the data to see why — that's the point of keeping it.</p>
+  </div>
+</section>
+
+<section>
+  <span class="section-no">06 — Decisions needed</span>
+  <h2>Open questions for the team</h2>
+  <ul class="questions">
+    <li><span>Specs archive in the main repo (<code>docs/features/</code>) or a separate repo? <em>Recommendation: same repo — agents read it for free, stays in sync with code.</em></span></li>
+    <li><span>Who approves learnings PRs — Erik only, or any dev?</span></li>
+    <li><span>Retro per PR, or per feature (one feature = multiple PRs: DB / backend / frontend)?</span></li>
+    <li><span>Is a markdown metrics table enough, or do we want a Linear-linked dashboard later?</span></li>
+    <li><span>Eppo: page-specs as markdown, or must the wireframe step stay inside Figma? <em>Decides the shape of Phase 4.</em></span></li>
+  </ul>
+</section>
+
+<footer>
+  Beter Verwijs · platform team · research: web survey of spec-driven &amp; AI-feedback tooling, July 2026 — sources available on request
+</footer>
+
+</div>
+</body>
+</html>
